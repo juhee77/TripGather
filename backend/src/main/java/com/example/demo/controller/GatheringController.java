@@ -25,6 +25,7 @@ public class GatheringController {
     private final UserRepository userRepository;
     private final StampRepository stampRepository;
     private final com.example.demo.repository.GatheringLikeRepository gatheringLikeRepository;
+    private final com.example.demo.repository.CommentRepository commentRepository;
 
 
     /**
@@ -60,7 +61,8 @@ public class GatheringController {
         Gathering gathering = gatheringService.getGathering(id);
         boolean isLiked = principal != null && gatheringService.isLikedByUser(id, principal.getName());
         boolean hasCheckedIn = checkUserHasCheckedIn(id, principal);
-        return ResponseEntity.ok(GatheringResponse.from(gathering, isLiked, hasCheckedIn));
+        int commentCount = (int) commentRepository.countByGatheringId(id);
+        return ResponseEntity.ok(GatheringResponse.from(gathering, isLiked, hasCheckedIn, commentCount));
     }
 
     /**
@@ -88,7 +90,9 @@ public class GatheringController {
 
     @PutMapping("/{id}")
     public ResponseEntity<GatheringResponse> updateGathering(@PathVariable Long id, @Valid @RequestBody com.example.demo.dto.GatheringRequest request) {
-        return ResponseEntity.ok(GatheringResponse.from(gatheringService.updateGathering(id, request.toEntity())));
+        Gathering updated = gatheringService.updateGathering(id, request.toEntity());
+        int commentCount = (int) commentRepository.countByGatheringId(id);
+        return ResponseEntity.ok(GatheringResponse.from(updated, false, false, commentCount));
     }
 
     @DeleteMapping("/{id}")
@@ -109,7 +113,9 @@ public class GatheringController {
 
     @PostMapping("/{id}/join")
     public ResponseEntity<GatheringResponse> joinGathering(@PathVariable Long id) {
-        return ResponseEntity.ok(GatheringResponse.from(gatheringMemberService.joinGathering(id)));
+        Gathering joined = gatheringMemberService.joinGathering(id);
+        int commentCount = (int) commentRepository.countByGatheringId(id);
+        return ResponseEntity.ok(GatheringResponse.from(joined, false, false, commentCount));
     }
 
     @PostMapping("/{id}/leave")
@@ -203,12 +209,29 @@ public class GatheringController {
             }
         }
 
+        final java.util.Map<Long, Integer> commentCounts = new java.util.HashMap<>();
+        List<Long> gatheringIds = gatherings.stream()
+                .map(Gathering::getId)
+                .filter(java.util.Objects::nonNull)
+                .collect(Collectors.toList());
+        if (!gatheringIds.isEmpty()) {
+            List<Object[]> rows = commentRepository.countByGatheringIds(gatheringIds);
+            if (rows != null) {
+                for (Object[] row : rows) {
+                    Long gatheringId = ((Number) row[0]).longValue();
+                    int count = ((Number) row[1]).intValue();
+                    commentCounts.put(gatheringId, count);
+                }
+            }
+        }
+
         final java.util.Set<Long> liked = likedIds;
         final java.util.Set<Long> checkedIn = checkedInIds;
         return gatherings.stream()
                 .map(g -> GatheringResponse.from(g,
                         forceLiked || liked.contains(g.getId()),
-                        checkedIn.contains(g.getId())))
+                        checkedIn.contains(g.getId()),
+                        commentCounts.getOrDefault(g.getId(), 0)))
                 .collect(Collectors.toList());
     }
 }

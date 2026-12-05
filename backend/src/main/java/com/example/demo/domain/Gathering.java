@@ -107,9 +107,7 @@ public class Gathering extends BaseEntity {
 
     @PostLoad
     protected void onPostLoad() {
-        if (comments != null) {
-            this.commentCount = comments.size();
-        }
+        // 댓글 수는 피드 목록 조회 시 N+1을 유발하지 않도록 CommentRepository 집계 쿼리로 계산한다.
         if (members != null) {
             this.memberCount = (int) members.stream()
                     .filter(m -> m.getStatus() == MemberStatus.APPROVED)

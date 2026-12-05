@@ -405,6 +405,7 @@ const Home = () => {
                         )) ? g.members?.filter(m => m.status === MemberStatus.PENDING).length || 0 : 0
                       }
                       likedByCurrentUser={g.likedByCurrentUser}
+                      commentCount={g.commentCount ?? 0}
                       onLike={() => likeGathering(g.id)}
                       isStandby={!g.linkedItinerary}
                       recurrenceRule={g.recurrenceRule}
@@ -579,6 +580,7 @@ const Home = () => {
                       joining={`${g.currentJoining}/${g.maxJoining}`}
                       bgImage={g.bgImageUrl}
                       likedByCurrentUser={g.likedByCurrentUser}
+                      commentCount={g.commentCount ?? 0}
                       isStandby={!g.linkedItinerary}
                       recurrenceRule={g.recurrenceRule}
                       recurrenceDayOfWeek={g.recurrenceDayOfWeek}
