@@ -30,17 +30,13 @@ public class TripResponse {
         int checkedPacking = trip.getPackingItems() != null ?
                 (int) trip.getPackingItems().stream().filter(p -> p.isChecked()).count() : 0;
 
-        // 여행 생애주기(Lifecycle) 동적 계산
-        String calculatedStatus = trip.getStatus().name();
-        LocalDate today = LocalDate.now();
-        if (trip.getStartDate() != null && trip.getEndDate() != null) {
-            if (today.isBefore(trip.getStartDate())) {
-                calculatedStatus = "PLANNING";
-            } else if (today.isAfter(trip.getEndDate())) {
-                calculatedStatus = "COMPLETED";
-            } else {
-                calculatedStatus = "ONGOING";
-            }
+        // 여행 생애주기(Lifecycle) 계산:
+        // COMPLETED 는 사용자가 직접 "여행 완료"를 눌러 도장을 발급받은 상태만 인정한다.
+        // 종료일이 지나더라도 자동으로 완료 처리하지 않는다.
+        String calculatedStatus = trip.getStatus() != null ? trip.getStatus().name() : "PLANNING";
+        if (trip.getStatus() != com.example.demo.domain.TripStatus.COMPLETED && trip.getStartDate() != null) {
+            LocalDate today = LocalDate.now();
+            calculatedStatus = today.isBefore(trip.getStartDate()) ? "PLANNING" : "ONGOING";
         }
 
         return TripResponse.builder()

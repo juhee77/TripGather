@@ -8,11 +8,13 @@ import com.example.demo.exception.CustomException;
 import com.example.demo.exception.ErrorCode;
 import com.example.demo.repository.TripRepository;
 import com.example.demo.repository.ItineraryRepository;
+import com.example.demo.repository.StampRepository;
 import com.example.demo.security.SecurityService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @Service
@@ -21,8 +23,10 @@ public class TripService {
 
     private final TripRepository tripRepository;
     private final ItineraryRepository itineraryRepository;
+    private final StampRepository stampRepository;
     private final SecurityService securityService;
     private final PackingService packingService; // 자동 템플릿 세팅을 위한 서비스 주입
+    private final PointService pointService;
     private final ProfanityFilterService profanityFilterService;
 
     @Transactional
@@ -50,7 +54,11 @@ public class TripService {
         trip.setEndDate(request.getEndDate());
         trip.setBgImageUrl(request.getBgImageUrl());
         if (request.getStatus() != null) {
-            trip.setStatus(TripStatus.valueOf(request.getStatus()));
+            TripStatus requestedStatus = TripStatus.valueOf(request.getStatus());
+            if (requestedStatus == TripStatus.COMPLETED) {
+                throw new CustomException(ErrorCode.INVALID_INPUT_VALUE, "여행 생성 시 완료 상태로 지정할 수 없습니다.");
+            }
+            trip.setStatus(requestedStatus);
         }
 
         // 1:1 일정 설정 (복제된 일정 ID가 전달된 경우 해당 일정 바인딩, 없으면 새 빈 일정 생성)
@@ -155,8 +163,59 @@ public class TripService {
             }
         }
         if (request.getBgImageUrl() != null) trip.setBgImageUrl(request.getBgImageUrl());
-        if (request.getStatus() != null) trip.setStatus(TripStatus.valueOf(request.getStatus()));
+        if (request.getStatus() != null) {
+            TripStatus requestedStatus = TripStatus.valueOf(request.getStatus());
+            if (trip.getStatus() == TripStatus.COMPLETED && requestedStatus != TripStatus.COMPLETED) {
+                throw new CustomException(ErrorCode.INVALID_INPUT_VALUE, "이미 완료된 여행의 상태는 변경할 수 없습니다.");
+            }
+            if (trip.getStatus() != TripStatus.COMPLETED && requestedStatus == TripStatus.COMPLETED) {
+                throw new CustomException(ErrorCode.INVALID_INPUT_VALUE, "여행 완료는 전용 완료 기능을 이용해주세요.");
+            }
+            trip.setStatus(requestedStatus);
+        }
         return TripResponse.from(tripRepository.save(trip));
+    }
+
+    /**
+     * 여행을 수동으로 완료 처리하고 여권 도장을 1회 발급한다.
+     *
+     * 계획만 세우고 가지 않은 여행에 도장이 자동으로 찍히는 일을 막기 위해
+     * 종료일 이전에는 완료를 차단하고, 이미 완료되었거나 동일 여행 스탬프가
+     * 존재하면 중복 발급을 막는다.
+     */
+    @Transactional
+    public TripResponse completeTrip(Long tripId) {
+        Trip trip = findOwnedTrip(tripId);
+
+        if (trip.getStatus() == TripStatus.COMPLETED) {
+            throw new CustomException(ErrorCode.INVALID_INPUT_VALUE, "이미 완료된 여행입니다.");
+        }
+        if (trip.getEndDate() != null && LocalDate.now().isBefore(trip.getEndDate())) {
+            throw new CustomException(ErrorCode.INVALID_INPUT_VALUE,
+                    "여행 종료일(" + trip.getEndDate() + ") 이전에는 완료할 수 없습니다.");
+        }
+        if (stampRepository.existsByUserIdAndTripId(trip.getOwner().getId(), trip.getId())) {
+            throw new CustomException(ErrorCode.INVALID_INPUT_VALUE, "이미 완료된 여행입니다.");
+        }
+
+        trip.setStatus(TripStatus.COMPLETED);
+        Trip saved = tripRepository.save(trip);
+
+        String stampTitle = (saved.getTitle() != null && !saved.getTitle().isBlank())
+                ? saved.getTitle().trim()
+                : "여행 완료";
+        String stampImageUrl = (saved.getBgImageUrl() != null && !saved.getBgImageUrl().isBlank())
+                ? saved.getBgImageUrl()
+                : null;
+        pointService.addPoints(
+                saved.getOwner().getId(),
+                0,
+                1,
+                stampTitle,
+                StampGrant.forTrip(saved.getId(), stampImageUrl)
+        );
+
+        return TripResponse.from(saved);
     }
 
     @Transactional

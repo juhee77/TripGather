@@ -40,6 +40,11 @@ public class TripController {
         return ResponseEntity.ok(tripService.updateTrip(tripId, request));
     }
 
+    @PostMapping("/{tripId}/complete")
+    public ResponseEntity<TripResponse> completeTrip(@PathVariable Long tripId) {
+        return ResponseEntity.ok(tripService.completeTrip(tripId));
+    }
+
     @DeleteMapping("/{tripId}")
     public ResponseEntity<Void> deleteTrip(@PathVariable Long tripId) {
         tripService.deleteTrip(tripId);

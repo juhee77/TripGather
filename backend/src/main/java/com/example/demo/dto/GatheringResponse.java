@@ -29,6 +29,7 @@ public class GatheringResponse {
     private UserResponse host;
     private List<GatheringMemberResponse> members;
     private int likeCount;
+    private int commentCount;
     private boolean likedByCurrentUser;
     /** 반복 규칙 (NONE / WEEKLY) */
     private com.example.demo.domain.RecurrenceRule recurrenceRule;
@@ -47,14 +48,18 @@ public class GatheringResponse {
     private boolean hasCheckedIn;
 
     public static GatheringResponse from(Gathering gathering) {
-        return from(gathering, false, false);
+        return from(gathering, false, false, 0);
     }
 
     public static GatheringResponse from(Gathering gathering, boolean isLiked) {
-        return from(gathering, isLiked, false);
+        return from(gathering, isLiked, false, 0);
     }
 
     public static GatheringResponse from(Gathering gathering, boolean isLiked, boolean hasCheckedIn) {
+        return from(gathering, isLiked, hasCheckedIn, 0);
+    }
+
+    public static GatheringResponse from(Gathering gathering, boolean isLiked, boolean hasCheckedIn, int commentCount) {
         if (gathering == null) return null;
         return GatheringResponse.builder()
                 .id(gathering.getId())
@@ -74,6 +79,7 @@ public class GatheringResponse {
                                 .map(GatheringMemberResponse::from)
                                 .collect(Collectors.toList()) : null)
                 .likeCount(gathering.getLikeCount())
+                .commentCount(commentCount)
                 .likedByCurrentUser(isLiked)
                 .recurrenceRule(gathering.getRecurrenceRule())
                 .recurrenceDayOfWeek(gathering.getRecurrenceDayOfWeek())

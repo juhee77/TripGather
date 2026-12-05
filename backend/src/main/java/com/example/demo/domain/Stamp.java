@@ -28,8 +28,11 @@ public class Stamp extends BaseEntity {
     /** 모임에서 받은 스탬프의 대상 모임. 코스 완주 스탬프면 null. */
     private Long gatheringId;
 
-    /** 코스 완주 스탬프의 대상 코스. 모임 스탬프면 null. */
+    /** 코스 완주 스탬프의 대상 코스. 모임/여행 스탬프면 null. */
     private Long itineraryId;
+
+    /** 여행 완료 스탬프의 대상 여행. 모임/코스 스탬프면 null. */
+    private Long tripId;
 
     /**
      * 이 스탬프가 가리키는 회차 날짜.

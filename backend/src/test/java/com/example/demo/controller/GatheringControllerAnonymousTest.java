@@ -46,6 +46,10 @@ class GatheringControllerAnonymousTest {
     private UserRepository userRepository;
     @Mock
     private StampRepository stampRepository;
+    @Mock
+    private com.example.demo.repository.GatheringLikeRepository gatheringLikeRepository;
+    @Mock
+    private com.example.demo.repository.CommentRepository commentRepository;
 
     @InjectMocks
     private GatheringController gatheringController;

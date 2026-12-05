@@ -104,6 +104,20 @@ class TripControllerTest {
     }
 
     @Test
+    @DisplayName("여행 완료 API 성공")
+    void completeTrip_Success() throws Exception {
+        // given
+        given(tripService.completeTrip(1L))
+                .willReturn(TripResponse.builder().id(1L).title("제주 여행").status("COMPLETED").build());
+
+        // when & then
+        mockMvc.perform(post("/api/trips/1/complete"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("COMPLETED"));
+        verify(tripService).completeTrip(1L);
+    }
+
+    @Test
     @DisplayName("여행 삭제 API는 204 반환")
     void deleteTrip_Returns204() throws Exception {
         // when & then

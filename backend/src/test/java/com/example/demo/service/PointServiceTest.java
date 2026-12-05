@@ -144,6 +144,26 @@ class PointServiceTest {
     }
 
     @Test
+    @DisplayName("포인트 없이 여행 스탬프만 발급하면 tripId가 저장되고 0원 포인트 거래 내역은 남기지 않는다")
+    void addPoints_TripStampOnly_SavesStampWithoutZeroPointTransaction() {
+        // given
+        User user = User.builder().id(1L).email("test@example.com").points(100).stampsCount(1).build();
+        given(userRepository.findByIdWithPessimisticLock(1L)).willReturn(Optional.of(user));
+        org.mockito.ArgumentCaptor<Stamp> captor = org.mockito.ArgumentCaptor.forClass(Stamp.class);
+
+        // when
+        pointService.addPoints(1L, 0, 1, "제주도 여행", StampGrant.forTrip(42L, "https://cdn/jeju.png"));
+
+        // then
+        assertThat(user.getPoints()).isEqualTo(100);
+        assertThat(user.getStampsCount()).isEqualTo(2);
+        verify(stampRepository).save(captor.capture());
+        assertThat(captor.getValue().getTripId()).isEqualTo(42L);
+        assertThat(captor.getValue().getTitle()).isEqualTo("제주도 여행");
+        verify(pointTransactionRepository, never()).save(any(PointTransaction.class));
+    }
+
+    @Test
     @DisplayName("잔액과 정확히 같은 금액은 차감할 수 있다")
     void addPoints_ExactBalance_Succeeds() {
         // given

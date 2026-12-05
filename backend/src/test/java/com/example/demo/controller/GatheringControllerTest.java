@@ -54,6 +54,9 @@ class GatheringControllerTest {
     @MockBean
     private com.example.demo.repository.GatheringLikeRepository gatheringLikeRepository;
 
+    @MockBean
+    private com.example.demo.repository.CommentRepository commentRepository;
+
     @Autowired
     private ObjectMapper objectMapper;
 
@@ -91,26 +94,37 @@ class GatheringControllerTest {
         given(userRepository.findByEmail("viewer@test.com")).willReturn(java.util.Optional.of(viewer));
         given(gatheringLikeRepository.findLikedGatheringIdsByUserId(9L)).willReturn(List.of(2L));
         given(stampRepository.findStampedGatheringIdsByUserId(9L)).willReturn(List.of(3L));
+        given(commentRepository.countByGatheringIds(List.of(1L, 2L, 3L))).willReturn(List.of(
+                new Object[]{1L, 4L},
+                new Object[]{3L, 2L}
+        ));
 
         // when & then
         mockMvc.perform(get("/api/gatherings"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(3))
                 .andExpect(jsonPath("$[0].likedByCurrentUser").value(false))
+                .andExpect(jsonPath("$[0].commentCount").value(4))
                 .andExpect(jsonPath("$[1].likedByCurrentUser").value(true))
-                .andExpect(jsonPath("$[2].hasCheckedIn").value(true));
+                .andExpect(jsonPath("$[1].commentCount").value(0))
+                .andExpect(jsonPath("$[2].hasCheckedIn").value(true))
+                .andExpect(jsonPath("$[2].commentCount").value(2));
 
-        // 뷰어 상태는 요청당 한 번씩만 조회되어야 한다.
+        // 뷰어 상태 및 댓글 집계는 요청당 한 번씩만 조회되어야 한다.
         org.mockito.Mockito.verify(gatheringLikeRepository, org.mockito.Mockito.times(1))
                 .findLikedGatheringIdsByUserId(9L);
         org.mockito.Mockito.verify(stampRepository, org.mockito.Mockito.times(1))
                 .findStampedGatheringIdsByUserId(9L);
+        org.mockito.Mockito.verify(commentRepository, org.mockito.Mockito.times(1))
+                .countByGatheringIds(List.of(1L, 2L, 3L));
 
         // 행 단위 조회 경로는 더 이상 사용되지 않는다.
         org.mockito.Mockito.verify(gatheringService, org.mockito.Mockito.never())
                 .isLikedByUser(org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyString());
         org.mockito.Mockito.verify(stampRepository, org.mockito.Mockito.never())
                 .existsByUserIdAndGatheringId(org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyLong());
+        org.mockito.Mockito.verify(commentRepository, org.mockito.Mockito.never())
+                .countByGatheringId(org.mockito.ArgumentMatchers.anyLong());
     }
 
     @Test
@@ -259,10 +273,12 @@ class GatheringControllerTest {
     void getGathering_Success() throws Exception {
         Gathering g = Gathering.builder().id(1L).title("Detail").build();
         given(gatheringService.getGathering(anyLong())).willReturn(g);
+        given(commentRepository.countByGatheringId(1L)).willReturn(3L);
 
         mockMvc.perform(get("/api/gatherings/1"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.title").value("Detail"));
+                .andExpect(jsonPath("$.title").value("Detail"))
+                .andExpect(jsonPath("$.commentCount").value(3));
     }
 
     @Test
