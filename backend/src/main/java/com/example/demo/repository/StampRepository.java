@@ -11,6 +11,9 @@ public interface StampRepository extends JpaRepository<Stamp, Long> {
     List<Stamp> findByUserEmailOrderByCompletedAtDesc(String email);
     boolean existsByUserIdAndGatheringId(Long userId, Long gatheringId);
 
+    /** 여행 완료 스탬프 중복 발급 판정용. */
+    boolean existsByUserIdAndTripId(Long userId, Long tripId);
+
     /** 정기편 회차 중복 체크인 판정용. */
     boolean existsByUserIdAndGatheringIdAndOccurrenceDate(
             Long userId, Long gatheringId, java.time.LocalDate occurrenceDate);

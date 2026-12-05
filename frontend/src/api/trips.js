@@ -1,4 +1,15 @@
-import client from './client';
+import client, { authFetch } from './client';
+
+export const completeTrip = async (tripId) => {
+  const res = await authFetch(`/api/trips/${tripId}/complete`, {
+    method: 'POST',
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new Error(data?.message || '여행 완료 처리에 실패했습니다.');
+  }
+  return data;
+};
 
 export const addTripExpense = async (expenseData) => {
   const response = await client.post('/api/trips/expenses', expenseData);

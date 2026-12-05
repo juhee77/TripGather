@@ -1,11 +1,13 @@
 package com.example.demo.service;
 
 import com.example.demo.domain.Trip;
+import com.example.demo.domain.TripStatus;
 import com.example.demo.domain.User;
 import com.example.demo.dto.TripRequest;
 import com.example.demo.dto.TripResponse;
 import com.example.demo.exception.CustomException;
 import com.example.demo.repository.ItineraryRepository;
+import com.example.demo.repository.StampRepository;
 import com.example.demo.repository.TripRepository;
 import com.example.demo.security.SecurityService;
 import org.junit.jupiter.api.DisplayName;
@@ -15,10 +17,16 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.LocalDate;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
@@ -31,10 +39,16 @@ class TripServiceTest {
     private ItineraryRepository itineraryRepository;
 
     @Mock
+    private StampRepository stampRepository;
+
+    @Mock
     private SecurityService securityService;
 
     @Mock
     private PackingService packingService;
+
+    @Mock
+    private PointService pointService;
 
     @Mock
     private ProfanityFilterService profanityFilterService;
@@ -424,6 +438,154 @@ class TripServiceTest {
         assertThatThrownBy(() -> tripService.createTrip(request))
                 .isInstanceOf(CustomException.class)
                 .hasMessageContaining("국가명은 50자 이하이어야 합니다.");
+    }
+
+    @Test
+    @DisplayName("종료일이 지난 여행을 완료하면 상태가 COMPLETED로 바뀌고 여권 도장이 1개 발급된다")
+    void completeTrip_Success_AwardsTripStamp() {
+        // given
+        User owner = User.builder().id(1L).email("owner@test.com").name("Hong").build();
+        Trip trip = Trip.of("제주 힐링 여행", "제주", "KR", owner);
+        trip.setId(10L);
+        trip.setStartDate(LocalDate.now().minusDays(3));
+        trip.setEndDate(LocalDate.now());
+        trip.setBgImageUrl("https://cdn/jeju.png");
+
+        given(tripRepository.findById(10L)).willReturn(java.util.Optional.of(trip));
+        given(securityService.getCurrentUserEmail()).willReturn("owner@test.com");
+        given(stampRepository.existsByUserIdAndTripId(1L, 10L)).willReturn(false);
+        given(tripRepository.save(any(Trip.class))).willAnswer(inv -> inv.getArgument(0));
+
+        // when
+        TripResponse response = tripService.completeTrip(10L);
+
+        // then
+        assertThat(trip.getStatus()).isEqualTo(TripStatus.COMPLETED);
+        assertThat(response.getStatus()).isEqualTo("COMPLETED");
+        verify(pointService).addPoints(
+                1L,
+                0,
+                1,
+                "제주 힐링 여행",
+                StampGrant.forTrip(10L, "https://cdn/jeju.png")
+        );
+    }
+
+    @Test
+    @DisplayName("종료일 이전에는 여행을 완료할 수 없다")
+    void completeTrip_BeforeEndDate_ThrowsException() {
+        // given
+        User owner = User.builder().id(1L).email("owner@test.com").name("Hong").build();
+        Trip trip = Trip.of("다가올 여행", "부산", "KR", owner);
+        trip.setId(11L);
+        trip.setStartDate(LocalDate.now());
+        trip.setEndDate(LocalDate.now().plusDays(2));
+
+        given(tripRepository.findById(11L)).willReturn(java.util.Optional.of(trip));
+        given(securityService.getCurrentUserEmail()).willReturn("owner@test.com");
+
+        // when & then
+        assertThatThrownBy(() -> tripService.completeTrip(11L))
+                .isInstanceOf(CustomException.class)
+                .hasMessageContaining("이전에는 완료할 수 없습니다.");
+        verify(pointService, never()).addPoints(anyLong(), anyInt(), anyInt(), anyString(), any());
+    }
+
+    @Test
+    @DisplayName("이미 완료된 여행은 중복 완료 및 도장 중복 발급이 차단된다")
+    void completeTrip_AlreadyCompleted_ThrowsException() {
+        // given
+        User owner = User.builder().id(1L).email("owner@test.com").name("Hong").build();
+        Trip trip = Trip.of("완료된 여행", "교토", "JP", owner);
+        trip.setId(12L);
+        trip.setStatus(TripStatus.COMPLETED);
+        trip.setEndDate(LocalDate.now().minusDays(1));
+
+        given(tripRepository.findById(12L)).willReturn(java.util.Optional.of(trip));
+        given(securityService.getCurrentUserEmail()).willReturn("owner@test.com");
+
+        // when & then
+        assertThatThrownBy(() -> tripService.completeTrip(12L))
+                .isInstanceOf(CustomException.class)
+                .hasMessageContaining("이미 완료된 여행입니다.");
+        verify(pointService, never()).addPoints(anyLong(), anyInt(), anyInt(), anyString(), any());
+    }
+
+    @Test
+    @DisplayName("동일 여행의 스탬프가 이미 존재하면 중복 발급이 차단된다")
+    void completeTrip_StampAlreadyExists_ThrowsException() {
+        // given
+        User owner = User.builder().id(1L).email("owner@test.com").name("Hong").build();
+        Trip trip = Trip.of("오사카 여행", "오사카", "JP", owner);
+        trip.setId(13L);
+        trip.setEndDate(LocalDate.now().minusDays(1));
+
+        given(tripRepository.findById(13L)).willReturn(java.util.Optional.of(trip));
+        given(securityService.getCurrentUserEmail()).willReturn("owner@test.com");
+        given(stampRepository.existsByUserIdAndTripId(1L, 13L)).willReturn(true);
+
+        // when & then
+        assertThatThrownBy(() -> tripService.completeTrip(13L))
+                .isInstanceOf(CustomException.class)
+                .hasMessageContaining("이미 완료된 여행입니다.");
+        verify(pointService, never()).addPoints(anyLong(), anyInt(), anyInt(), anyString(), any());
+    }
+
+    @Test
+    @DisplayName("타인의 여행은 완료 처리할 수 없다")
+    void completeTrip_NotOwner_ThrowsForbidden() {
+        // given
+        User owner = User.builder().id(1L).email("owner@test.com").build();
+        Trip trip = Trip.of("남의 여행", "서울", "KR", owner);
+        trip.setId(14L);
+        trip.setEndDate(LocalDate.now().minusDays(1));
+
+        given(tripRepository.findById(14L)).willReturn(java.util.Optional.of(trip));
+        given(securityService.getCurrentUserEmail()).willReturn("other@test.com");
+
+        // when & then
+        assertThatThrownBy(() -> tripService.completeTrip(14L))
+                .isInstanceOf(CustomException.class)
+                .hasMessageContaining("본인의 여행만 관리할 수 있습니다.");
+        verify(pointService, never()).addPoints(anyLong(), anyInt(), anyInt(), anyString(), any());
+    }
+
+    @Test
+    @DisplayName("종료일이 지났더라도 수동 완료 전까지는 TripResponse가 자동으로 COMPLETED가 되지 않는다")
+    void tripResponse_PastEndDateWithoutManualCompletion_DoesNotAutoComplete() {
+        // given
+        User owner = User.builder().id(1L).email("owner@test.com").build();
+        Trip trip = Trip.of("미완료 과거 여행", "강릉", "KR", owner);
+        trip.setId(15L);
+        trip.setStartDate(LocalDate.now().minusDays(5));
+        trip.setEndDate(LocalDate.now().minusDays(2));
+
+        // when
+        TripResponse response = TripResponse.from(trip);
+
+        // then
+        assertThat(response.getStatus()).isEqualTo("ONGOING");
+    }
+
+    @Test
+    @DisplayName("일반 수정 API로는 완료 상태를 직접 지정하거나 되돌릴 수 없다")
+    void updateTrip_CannotBypassOrRevertCompletedStatus() {
+        // given
+        User owner = User.builder().id(1L).email("owner@test.com").build();
+        Trip activeTrip = Trip.of("진행 중 여행", "제주", "KR", owner);
+        activeTrip.setId(16L);
+
+        given(tripRepository.findById(16L)).willReturn(java.util.Optional.of(activeTrip));
+        given(securityService.getCurrentUserEmail()).willReturn("owner@test.com");
+
+        assertThatThrownBy(() -> tripService.updateTrip(16L, TripRequest.builder().status("COMPLETED").build()))
+                .isInstanceOf(CustomException.class)
+                .hasMessageContaining("전용 완료 기능");
+
+        activeTrip.setStatus(TripStatus.COMPLETED);
+        assertThatThrownBy(() -> tripService.updateTrip(16L, TripRequest.builder().status("PLANNING").build()))
+                .isInstanceOf(CustomException.class)
+                .hasMessageContaining("이미 완료된 여행의 상태는 변경할 수 없습니다.");
     }
 }
 

@@ -1,12 +1,17 @@
 import React from 'react';
-import { MapPin, Calendar, CheckCircle, Star, ChevronRight } from 'lucide-react';
+import { MapPin, Calendar, CheckCircle, Star, ChevronRight, Award, Lock } from 'lucide-react';
+import { TRIP_STATUS_LABELS, TRIP_STATUS_COLORS, getTripCompletionState } from '../utils/tripStatus';
 
-const STATUS_LABELS = { PLANNING: '계획 중', ONGOING: '여행 중', COMPLETED: '완료' };
-const STATUS_COLORS = { PLANNING: '#3b82f6', ONGOING: '#f59e0b', COMPLETED: '#10b981' };
+const TripCard = ({ trip, onClick, onComplete, completing = false }) => {
+  const statusLabel = TRIP_STATUS_LABELS[trip.status] || trip.status;
+  const statusColor = TRIP_STATUS_COLORS[trip.status] || '#94a3b8';
+  const completionState = getTripCompletionState(trip);
 
-const TripCard = ({ trip, onClick }) => {
-  const statusLabel = STATUS_LABELS[trip.status] || trip.status;
-  const statusColor = STATUS_COLORS[trip.status] || '#94a3b8';
+  const handleCompleteClick = (e) => {
+    e.stopPropagation();
+    if (!completionState.canComplete || completing || !onComplete) return;
+    onComplete(trip);
+  };
 
   return (
     <div
@@ -78,6 +83,69 @@ const TripCard = ({ trip, onClick }) => {
           )}
           <ChevronRight size={16} color="var(--text-sub)" style={{ marginLeft: 'auto' }} />
         </div>
+
+        {/* Completion Action / Stamp Status */}
+        {(onComplete || trip.status === 'COMPLETED') && (
+          <div style={{
+            marginTop: '14px',
+            paddingTop: '12px',
+            borderTop: '1px dashed var(--border-color)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px',
+          }}>
+            {trip.status === 'COMPLETED' ? (
+              <span style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                fontSize: '12px',
+                fontWeight: 800,
+                color: '#059669',
+              }}>
+                <Award size={15} />
+                여권 도장 발급 완료
+              </span>
+            ) : (
+              <>
+                <span style={{
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  color: 'var(--text-secondary)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                }}>
+                  {!completionState.canComplete && <Lock size={13} />}
+                  {completionState.message}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCompleteClick}
+                  disabled={!completionState.canComplete || completing}
+                  style={{
+                    background: completionState.canComplete ? 'var(--primary-gradient)' : '#e2e8f0',
+                    color: completionState.canComplete ? 'white' : '#94a3b8',
+                    border: 'none',
+                    borderRadius: '10px',
+                    padding: '7px 12px',
+                    fontSize: '12px',
+                    fontWeight: 800,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    cursor: completionState.canComplete && !completing ? 'pointer' : 'not-allowed',
+                    flexShrink: 0,
+                  }}
+                >
+                  <Award size={14} />
+                  {completing ? '처리 중...' : '여행 완료'}
+                </button>
+              </>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

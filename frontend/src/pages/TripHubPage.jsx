@@ -1,7 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, MapPin, Calendar, List, Map, Globe, CheckSquare, Star, Plus, Film, Wallet } from 'lucide-react';
+import { ArrowLeft, MapPin, Calendar, List, Map, Globe, CheckSquare, Star, Plus, Film, Wallet, Award, Lock } from 'lucide-react';
 import { authFetch } from '../api/client';
+import { completeTrip } from '../api/trips';
+import { useUser } from '../contexts/UserContext';
+import { TRIP_STATUS_LABELS, TRIP_STATUS_COLORS, getTripCompletionState } from '../utils/tripStatus';
 import PackingList from '../components/PackingList';
 import TranslatorWidget from '../components/TranslatorWidget';
 import ReviewSection from '../components/ReviewSection';
@@ -13,11 +16,14 @@ import { getRecommendedSpotsForRegion } from '../utils/openMapService';
 const TripHubPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { refetch: refetchUser } = useUser();
   const [trip, setTrip] = useState(null);
   const [itinerary, setItinerary] = useState(null);
   const [activeTab, setActiveTab] = useState('일정');
   const [loading, setLoading] = useState(true);
   const [errorStatus, setErrorStatus] = useState(null);
+  const [completing, setCompleting] = useState(false);
+  const [completeFeedback, setCompleteFeedback] = useState(null);
 
   useEffect(() => {
     fetchTripAndItinerary();
@@ -88,6 +94,31 @@ const TripHubPage = () => {
     }
   };
 
+  const handleCompleteTrip = async () => {
+    if (!trip || completing) return;
+    const completionState = getTripCompletionState(trip);
+    if (!completionState.canComplete) return;
+
+    setCompleting(true);
+    setCompleteFeedback(null);
+    try {
+      const updated = await completeTrip(trip.id);
+      setTrip(updated);
+      await refetchUser().catch((err) => console.error('Failed to refetch user:', err));
+      setCompleteFeedback({
+        type: 'success',
+        message: '여권에 여행 완료 도장이 찍혔습니다! 내 여권에서 확인해 보세요.',
+      });
+    } catch (err) {
+      setCompleteFeedback({
+        type: 'error',
+        message: err.message || '여행 완료 처리에 실패했습니다.',
+      });
+    } finally {
+      setCompleting(false);
+    }
+  };
+
   if (loading) return <div style={{ padding: '40px 20px', textAlign: 'center', fontWeight: 700, color: 'var(--text-secondary)' }}>여행 정보를 불러오는 중...</div>;
   if (!trip) {
     return (
@@ -134,6 +165,10 @@ const TripHubPage = () => {
       </div>
     );
   }
+
+  const statusLabel = TRIP_STATUS_LABELS[trip.status] || trip.status;
+  const statusColor = TRIP_STATUS_COLORS[trip.status] || 'var(--primary-orange)';
+  const completionState = getTripCompletionState(trip);
 
   const TABS = [
     { id: '일정', icon: <List size={18} /> },
@@ -195,12 +230,90 @@ const TripHubPage = () => {
               {trip.startDate} ~ {trip.endDate}
             </span>
           </div>
-          <span style={{
-            background: 'var(--primary-orange)', color: 'white',
-            padding: '4px 10px', borderRadius: '12px', fontSize: '12px', fontWeight: 800
-          }}>
-            {trip.status}
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+            <span style={{
+              background: statusColor, color: 'white',
+              padding: '4px 12px', borderRadius: '12px', fontSize: '12px', fontWeight: 800
+            }}>
+              {statusLabel}
+            </span>
+
+            {trip.status === 'COMPLETED' ? (
+              <span style={{
+                display: 'inline-flex', alignItems: 'center', gap: '6px',
+                background: '#ecfdf5', color: '#059669', border: '1px solid #a7f3d0',
+                padding: '6px 12px', borderRadius: '12px', fontSize: '12px', fontWeight: 800
+              }}>
+                <Award size={15} />
+                여행 완료 · 여권 도장 발급됨
+              </span>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
+                <button
+                  type="button"
+                  onClick={handleCompleteTrip}
+                  disabled={!completionState.canComplete || completing}
+                  style={{
+                    background: completionState.canComplete ? 'var(--primary-gradient)' : '#e2e8f0',
+                    color: completionState.canComplete ? 'white' : '#94a3b8',
+                    border: 'none',
+                    padding: '8px 14px',
+                    borderRadius: '12px',
+                    fontSize: '13px',
+                    fontWeight: 800,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    cursor: completionState.canComplete && !completing ? 'pointer' : 'not-allowed',
+                    boxShadow: completionState.canComplete ? '0 6px 16px rgba(255, 92, 0, 0.25)' : 'none'
+                  }}
+                >
+                  {completionState.canComplete ? <Award size={16} /> : <Lock size={14} />}
+                  {completing ? '도장 발급 중...' : '여행 완료 · 도장 받기'}
+                </button>
+                {!completionState.canComplete && (
+                  <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                    {completionState.message}
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+
+          {completeFeedback && (
+            <div style={{
+              marginTop: '12px',
+              padding: '10px 14px',
+              borderRadius: '12px',
+              fontSize: '13px',
+              fontWeight: 700,
+              background: completeFeedback.type === 'success' ? '#ecfdf5' : '#fef2f2',
+              color: completeFeedback.type === 'success' ? '#047857' : '#b91c1c',
+              border: `1px solid ${completeFeedback.type === 'success' ? '#a7f3d0' : '#fecaca'}`,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '8px'
+            }}>
+              <span>{completeFeedback.message}</span>
+              {completeFeedback.type === 'success' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    sessionStorage.setItem('tg_activeTab', '내 여권');
+                    navigate('/');
+                  }}
+                  style={{
+                    background: '#059669', color: 'white', border: 'none',
+                    padding: '5px 10px', borderRadius: '8px', fontSize: '12px', fontWeight: 800,
+                    cursor: 'pointer', flexShrink: 0
+                  }}
+                >
+                  여권 보기
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
 

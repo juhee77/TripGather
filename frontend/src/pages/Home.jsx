@@ -15,6 +15,7 @@ import { Search, Map as MapIcon, Plus, MessageCircle, Plane } from 'lucide-react
 import { useNavigate } from 'react-router-dom';
 import { MemberStatus } from '../constants/enums';
 import { authFetch } from '../api/client';
+import { completeTrip } from '../api/trips';
 
 const Home = () => {
   const navigate = useNavigate();
@@ -47,6 +48,8 @@ const Home = () => {
   const [showOnlyHosted, setShowOnlyHosted] = useState(false);
   const regions = ['전체', '강남구', '서초구', '송파구', '마포구', '용산구', '성동구', '종로구', '부산 해운대구', '제주도'];
   const [trips, setTrips] = useState([]);
+  const [completingTripId, setCompletingTripId] = useState(null);
+  const [tripFeedback, setTripFeedback] = useState(null);
   const { itineraries: publicItineraries, isLoading: itinerariesLoading } = useItinerariesViewModel();
   // '내 여행' 탭은 내 것만 모아 보여준다.
   const [myItineraries, setMyItineraries] = useState([]);
@@ -88,6 +91,28 @@ const Home = () => {
     window.addEventListener('focus', refreshData);
     return () => window.removeEventListener('focus', refreshData);
   }, [currentUser?.email, refetchUser]);
+
+  const handleCompleteTrip = async (targetTrip) => {
+    if (!targetTrip || completingTripId !== null) return;
+    setCompletingTripId(targetTrip.id);
+    setTripFeedback(null);
+    try {
+      const updated = await completeTrip(targetTrip.id);
+      setTrips((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+      await refetchUser().catch((err) => console.error('Failed to refetch user:', err));
+      setTripFeedback({
+        type: 'success',
+        message: `'${updated.title}' 여행이 완료되어 여권에 도장이 찍혔습니다!`,
+      });
+    } catch (err) {
+      setTripFeedback({
+        type: 'error',
+        message: err.message || '여행 완료 처리에 실패했습니다.',
+      });
+    } finally {
+      setCompletingTripId(null);
+    }
+  };
 
   return (
     <div className="animate-fade" style={{ background: 'var(--bg-lite)', minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
@@ -518,11 +543,44 @@ const Home = () => {
               </PrimaryButton>
             </div>
 
+            {tripFeedback && (
+              <div style={{
+                padding: '12px 14px',
+                borderRadius: '14px',
+                fontSize: '13px',
+                fontWeight: 700,
+                background: tripFeedback.type === 'success' ? '#ecfdf5' : '#fef2f2',
+                color: tripFeedback.type === 'success' ? '#047857' : '#b91c1c',
+                border: `1px solid ${tripFeedback.type === 'success' ? '#a7f3d0' : '#fecaca'}`,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '8px',
+              }}>
+                <span>{tripFeedback.message}</span>
+                {tripFeedback.type === 'success' && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('내 여권')}
+                    style={{
+                      background: '#059669', color: 'white', border: 'none',
+                      padding: '5px 10px', borderRadius: '8px', fontSize: '12px', fontWeight: 800,
+                      cursor: 'pointer', flexShrink: 0
+                    }}
+                  >
+                    여권 보기
+                  </button>
+                )}
+              </div>
+            )}
+
             {trips.map((trip) => (
               <TripCard 
                 key={trip.id} 
                 trip={trip} 
                 onClick={() => navigate(`/trip/${trip.id}`)} 
+                onComplete={handleCompleteTrip}
+                completing={completingTripId === trip.id}
               />
             ))}
 

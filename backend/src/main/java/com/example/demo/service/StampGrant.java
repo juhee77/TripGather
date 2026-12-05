@@ -11,17 +11,23 @@ import java.time.LocalDate;
 public record StampGrant(
         Long gatheringId,
         Long itineraryId,
+        Long tripId,
         LocalDate occurrenceDate,
         String imageUrl
 ) {
 
     /** 모임 참여 스탬프. occurrenceDate 는 몇 회차에 나왔는지를 남긴다. */
     public static StampGrant forGathering(Long gatheringId, LocalDate occurrenceDate, String imageUrl) {
-        return new StampGrant(gatheringId, null, occurrenceDate, imageUrl);
+        return new StampGrant(gatheringId, null, null, occurrenceDate, imageUrl);
     }
 
     /** 코스 완주 스탬프. 회차 개념이 없다. */
     public static StampGrant forItinerary(Long itineraryId, String imageUrl) {
-        return new StampGrant(null, itineraryId, null, imageUrl);
+        return new StampGrant(null, itineraryId, null, null, imageUrl);
+    }
+
+    /** 여행 완료 스탬프. 회차 개념이 없다. */
+    public static StampGrant forTrip(Long tripId, String imageUrl) {
+        return new StampGrant(null, null, tripId, null, imageUrl);
     }
 }

@@ -50,6 +50,7 @@ public class PointService {
                     .user(user)
                     .gatheringId(stampGrant != null ? stampGrant.gatheringId() : null)
                     .itineraryId(stampGrant != null ? stampGrant.itineraryId() : null)
+                    .tripId(stampGrant != null ? stampGrant.tripId() : null)
                     .occurrenceDate(stampGrant != null ? stampGrant.occurrenceDate() : null)
                     .title(txDescription)
                     .stampImageUrl(stampGrant != null ? stampGrant.imageUrl() : null)
@@ -57,9 +58,10 @@ public class PointService {
             stampRepository.save(stamp);
         }
 
-        PointTransaction tx = PointTransaction.of(user, amount, txDescription);
-
-        pointTransactionRepository.save(tx);
+        if (amount != 0) {
+            PointTransaction tx = PointTransaction.of(user, amount, txDescription);
+            pointTransactionRepository.save(tx);
+        }
     }
 
     @Transactional(readOnly = true)
