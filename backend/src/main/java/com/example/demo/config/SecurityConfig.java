@@ -55,6 +55,18 @@ public class SecurityConfig {
             ));
         }
         configuration.setAllowedOrigins(allowedOrigins);
+        if (isLocalProfile()) {
+            // 같은 와이파이의 휴대폰에서 http://<맥 IP>:5173 으로 열어 보기 위한 허용.
+            // 사설 IP 대역(RFC1918)만 열고, 운영 프로필에서는 아예 붙지 않는다.
+            configuration.setAllowedOriginPatterns(List.of(
+                "http://192.168.*.*:*",
+                "http://10.*.*.*:*",
+                "http://172.16.*.*:*", "http://172.17.*.*:*", "http://172.18.*.*:*", "http://172.19.*.*:*",
+                "http://172.20.*.*:*", "http://172.21.*.*:*", "http://172.22.*.*:*", "http://172.23.*.*:*",
+                "http://172.24.*.*:*", "http://172.25.*.*:*", "http://172.26.*.*:*", "http://172.27.*.*:*",
+                "http://172.28.*.*:*", "http://172.29.*.*:*", "http://172.30.*.*:*", "http://172.31.*.*:*"
+            ));
+        }
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
         configuration.setAllowCredentials(true);

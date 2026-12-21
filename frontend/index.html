@@ -1,10 +1,24 @@
 <!doctype html>
-<html lang="en">
+<html lang="ko">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <!-- viewport-fit=cover: 아이폰 노치·홈 인디케이터 영역까지 그린다.
+         이게 없으면 BottomNav 의 env(safe-area-inset-bottom) 가 항상 0 이 된다. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>TripGather</title>
+
+    <!-- 홈 화면에 추가했을 때 앱처럼 열리게 하는 설정 -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#FF5C00" />
+    <meta name="description" content="여정을 공유하고 동네 모임에 참여하는 여행 기록 앱" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- iOS 는 manifest 의 display 를 늦게 지원해서, 아래 두 줄이 아직 필요하다. -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="TripGather" />
+    <meta name="mobile-web-app-capable" content="yes" />
+
     <!-- Open-source Leaflet Map CSS & JS -->
     <link id="leaflet-css-cdn" rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
