@@ -2,18 +2,18 @@ package com.example.demo.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
- * 전역 CORS 설정 및 로컬 업로드 파일 정적 서빙 설정.
+ * 로컬 업로드 파일 정적 서빙 설정.
+ *
+ * <p>CORS 는 여기서 다루지 않는다. SecurityConfig 의 CorsConfigurationSource 가
+ * 이미 모든 경로를 맡고 있어서, 여기에 허용 목록을 하나 더 두면 두 목록을 모두
+ * 통과해야 한다 — 한쪽에만 출처를 추가하면 요청이 조용히 403 으로 막힌다.
  */
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
-
-    @org.springframework.beans.factory.annotation.Value("${app.frontend-url}")
-    private String frontendUrl;
 
     @org.springframework.beans.factory.annotation.Value("${file.upload-dir}")
     private String uploadDir;
@@ -25,15 +25,6 @@ public class WebConfig implements WebMvcConfigurer {
     @Bean
     public StorageProperties storageProperties() {
         return new StorageProperties(uploadDir);
-    }
-
-    @Override
-    public void addCorsMappings(CorsRegistry registry) {
-        registry.addMapping("/api/**")
-                .allowedOrigins(frontendUrl)
-                .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
-                .allowedHeaders("*")
-                .allowCredentials(false);
     }
 
     @Override
